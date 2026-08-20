@@ -69,6 +69,11 @@
 
   /* ---------- Sections ---------- */
   .section{background:var(--card);border-radius:14px;box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden;}
+  .section.accent{border-left:4px solid var(--amber);}
+  .section-badge{
+    font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:#fff;
+    background:var(--amber);padding:3px 9px;border-radius:20px;flex-shrink:0;
+  }
   .section-head{
     display:flex;align-items:center;gap:10px;padding:15px 18px;cursor:pointer;user-select:none;
     border-bottom:1px solid transparent;
@@ -103,6 +108,7 @@
   .cell-text{
     width:100%;border:1px solid transparent;background:transparent;font-family:inherit;font-size:13.5px;
     color:var(--ink);padding:7px 8px;border-radius:7px;min-width:110px;resize:none;
+    overflow:hidden;line-height:1.4;display:block;
   }
   .cell-text:focus{border-color:var(--turq);background:var(--paper);outline:none;}
   .cell-text:hover{background:rgba(0,34,41,0.02);}
@@ -181,6 +187,25 @@ function defaultState(){
       facilitatorDate: '2026-08-31'
     },
     sections: [
+      {
+        id:'immediate', title:'Immediate Action Points', open:true, accent:true, badge:'Do this first',
+        columns:[
+          {key:'a',label:'Action',type:'text'},
+          {key:'d',label:'Due',type:'text'},
+          {key:'o',label:'Owner',type:'text'},
+          {key:'s',label:'Status',type:'status',options:STATUS_OPTS,kpi:true}
+        ],
+        rows:[
+          row({a:'Continue narrowing facilitator conversations toward a final approach', d:'31 Aug', o:'Raisha', s:'OPEN'}),
+          row({a:'Draft and test baseline instruments (questionnaire, 360, readiness scan)', d:'26 Aug', o:'Vishal / MEL Expert', s:'OPEN'}),
+          row({a:'Identify Pakistan and Taiwan participants early, ahead of full roster', d:'ASAP, ideally before 1 Sep', o:'Raisha', s:'NOT STARTED'}),
+          row({a:'Build and test the baseline platform end to end (dummy report + consent flow)', d:'28 Aug', o:'', s:'NOT STARTED'}),
+          row({a:'Bangkok venue contract signed', d:'28 Aug', o:'', s:'INITIATED'}),
+          row({a:'Thai visa support letter template finalised', d:'28 Aug', o:'', s:'NOT STARTED'}),
+          row({a:'Facilitator final approach decided; contracts issued (kickoff + Session 1)', d:'31 Aug', o:'', s:'NOT STARTED'}),
+          row({a:'Programme briefing scheduled with each contracted facilitator', d:'31 Aug', o:'', s:'NOT STARTED'})
+        ]
+      },
       {
         id:'motion', title:'Already in Motion', open:true,
         columns:[
@@ -519,13 +544,23 @@ function render(){
   html += '</div>';
 
   app.innerHTML = html;
+  autosizeAllTextareas();
+}
+
+function autosizeAllTextareas(){
+  const areas = document.querySelectorAll('.cell-text');
+  areas.forEach(function(ta){
+    ta.style.height = 'auto';
+    ta.style.height = (ta.scrollHeight) + 'px';
+  });
 }
 
 function renderSection(sec, sIdx){
-  let h = '<div class="section">';
+  let h = '<div class="section'+(sec.accent?' accent':'')+'">';
   h += '<div class="section-head'+(sec.open?' open':'')+'" onclick="Dash.toggleSection(\''+sec.id+'\')">';
   h += '<span class="chev">▸</span>';
   h += '<input class="section-title" value="'+escapeHtml(sec.title)+'" onclick="event.stopPropagation()" onchange="Dash.renameSection(\''+sec.id+'\', this.value)">';
+  if(sec.badge){ h += '<span class="section-badge">'+escapeHtml(sec.badge)+'</span>'; }
   h += '<span class="section-count">'+sec.rows.length+'</span>';
   h += '<button class="section-del" onclick="event.stopPropagation(); Dash.deleteSection(\''+sec.id+'\', this)">Delete section</button>';
   h += '</div>';
