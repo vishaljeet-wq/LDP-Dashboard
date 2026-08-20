@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LDP Cohort 2 — Operational Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Inter:ital@1&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#002229;
+    --forest:#2E654B;
+    --divider:#3E8C67;
+    --turq:#65CDC1;
+    --paper:#F2FAF8;
+    --card:#FFFFFF;
+    --line:#DCEBE6;
+    --amber:#C97A3D;
+    --rust:#A8432F;
+    --muted:#5C7570;
+    --shadow: 0 1px 2px rgba(0,34,41,0.04), 0 6px 20px rgba(0,34,41,0.06);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',-apple-system,'Segoe UI',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{max-width:1180px;margin:0 auto;padding:28px 20px 80px;}
+
+  /* ---------- Header ---------- */
+  .masthead{
+    display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end;justify-content:space-between;
+    padding-bottom:18px;border-bottom:2px solid var(--ink);margin-bottom:22px;
+  }
+  .masthead .eyebrow{
+    text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:700;color:var(--divider);margin-bottom:6px;
+  }
+  .masthead h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-0.01em;line-height:1.15;}
+  .masthead .sub{color:var(--muted);font-size:13.5px;margin-top:6px;max-width:520px;}
+  .countdown{
+    text-align:right;flex-shrink:0;
+  }
+  .countdown .num{font-size:52px;font-weight:900;line-height:1;color:var(--forest);letter-spacing:-0.02em;}
+  .countdown .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:700;margin-top:2px;}
+
+  /* ---------- Critical path rail ---------- */
+  .rail-wrap{position:relative;margin:6px 0 30px;padding:20px 10px 6px;}
+  .rail-line{position:absolute;top:34px;left:24px;right:24px;height:3px;background:var(--line);border-radius:2px;}
+  .rail-fill{position:absolute;top:34px;left:24px;height:3px;background:var(--forest);border-radius:2px;transition:width .4s;}
+  .rail-nodes{display:flex;justify-content:space-between;position:relative;}
+  .rail-node{flex:1;text-align:center;position:relative;}
+  .rail-node .dot{
+    width:15px;height:15px;border-radius:50%;background:var(--card);border:3px solid var(--forest);
+    margin:0 auto 10px;position:relative;z-index:2;
+  }
+  .rail-node.today .dot{border-color:var(--rust);background:var(--rust);}
+  .rail-node .rn-date{font-weight:800;font-size:13.5px;color:var(--ink);}
+  .rail-node .rn-label{font-size:11.5px;color:var(--muted);margin-top:2px;max-width:150px;margin-left:auto;margin-right:auto;}
+
+  /* ---------- KPI strip ---------- */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:30px;}
+  .kpi{background:var(--card);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);}
+  .kpi .kv{font-size:24px;font-weight:800;color:var(--ink);}
+  .kpi .kl{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700;margin-top:2px;}
+  .kpi.risk .kv{color:var(--rust);}
+
+  /* ---------- Sections ---------- */
+  .section{background:var(--card);border-radius:14px;box-shadow:var(--shadow);margin-bottom:18px;overflow:hidden;}
+  .section-head{
+    display:flex;align-items:center;gap:10px;padding:15px 18px;cursor:pointer;user-select:none;
+    border-bottom:1px solid transparent;
+  }
+  .section-head:hover{background:rgba(62,140,103,0.05);}
+  .section-head .chev{color:var(--divider);font-size:12px;width:14px;flex-shrink:0;transition:transform .2s;}
+  .section-head.open .chev{transform:rotate(90deg);}
+  .section-title{
+    font-size:16px;font-weight:700;flex:1;border:none;background:transparent;color:var(--ink);
+    font-family:inherit;padding:2px 4px;border-radius:6px;
+  }
+  .section-title:focus{outline:2px solid var(--turq);background:var(--paper);}
+  .section-count{font-size:12px;color:var(--muted);font-weight:600;background:var(--paper);padding:3px 9px;border-radius:20px;}
+  .section-del{
+    border:none;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;padding:5px 10px;border-radius:8px;font-weight:600;
+  }
+  .section-del:hover{background:rgba(168,67,47,0.1);color:var(--rust);}
+  .section-del.confirming{background:var(--rust);color:#fff;}
+  .section-body{border-top:1px solid var(--line);}
+  .section-body.collapsed{display:none;}
+
+  .table-scroll{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  th{
+    text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);
+    font-weight:700;padding:10px 12px;background:var(--paper);white-space:nowrap;
+  }
+  td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top;}
+  tr:last-child td{border-bottom:none;}
+  tr:hover td{background:rgba(101,205,193,0.06);}
+
+  .cell-text{
+    width:100%;border:1px solid transparent;background:transparent;font-family:inherit;font-size:13.5px;
+    color:var(--ink);padding:7px 8px;border-radius:7px;min-width:110px;resize:none;
+  }
+  .cell-text:focus{border-color:var(--turq);background:var(--paper);outline:none;}
+  .cell-text:hover{background:rgba(0,34,41,0.02);}
+
+  select.cell-status{
+    appearance:none;-webkit-appearance:none;border:none;border-radius:20px;padding:6px 26px 6px 12px;
+    font-size:12px;font-weight:700;cursor:pointer;color:#fff;
+    background-repeat:no-repeat;background-position:right 9px center;background-size:9px;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'><path d='M0 0l5 6 5-6z' fill='white'/></svg>");
+  }
+  .st-done{background:var(--forest);}
+  .st-amber{background:var(--amber);}
+  .st-rust{background:var(--rust);}
+  .st-turq{background:var(--turq);color:var(--ink) !important;}
+  .st-turq option, .st-done option, .st-amber option, .st-rust option{color:#000;}
+  .st-neutral{background:#B9C6C2;color:var(--ink) !important;}
+
+  .row-del{
+    border:none;background:transparent;color:var(--line);font-size:15px;cursor:pointer;padding:4px 6px;border-radius:6px;line-height:1;
+  }
+  .row-del:hover{color:var(--rust);background:rgba(168,67,47,0.08);}
+
+  .add-row-btn{
+    display:inline-flex;align-items:center;gap:6px;margin:12px 16px 16px;padding:8px 14px;border-radius:9px;
+    border:1.5px dashed var(--line);background:transparent;color:var(--forest);font-weight:700;font-size:12.5px;cursor:pointer;
+  }
+  .add-row-btn:hover{border-color:var(--forest);background:rgba(46,101,75,0.06);}
+
+  .add-section-btn{
+    width:100%;padding:16px;border-radius:14px;border:2px dashed var(--divider);background:transparent;
+    color:var(--forest);font-weight:700;font-size:14px;cursor:pointer;margin-top:6px;
+  }
+  .add-section-btn:hover{background:rgba(46,101,75,0.05);}
+
+  .footer-bar{
+    display:flex;justify-content:space-between;align-items:center;margin-top:20px;font-size:12px;color:var(--muted);flex-wrap:wrap;gap:10px;
+  }
+  .footer-bar button{
+    border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12px;font-weight:600;
+    padding:7px 13px;border-radius:8px;cursor:pointer;
+  }
+  .footer-bar button:hover{border-color:var(--rust);color:var(--rust);}
+  .save-indicator{display:flex;align-items:center;gap:6px;}
+  .save-dot{width:7px;height:7px;border-radius:50%;background:var(--turq);}
+
+  .loading-screen{display:flex;align-items:center;justify-content:center;height:60vh;color:var(--muted);font-size:14px;}
+
+  @media (max-width:640px){
+    .kpis{grid-template-columns:repeat(2,1fr);}
+    .countdown .num{font-size:38px;}
+    .rail-node .rn-label{display:none;}
+    .masthead{flex-direction:column;align-items:flex-start;}
+    .countdown{text-align:left;}
+  }
+</style>
+</head>
+<body>
+<div id="app"><div class="loading-screen">Loading dashboard…</div></div>
+
+<script>
+(function(){
+
+const STATUS_OPTS = ['NOT STARTED','OPEN','INITIATED','DONE','AT RISK'];
+const SEVERITY_OPTS = ['WATCH','MEDIUM','HIGH'];
+const RISKLEVEL_OPTS = ['LOW','MEDIUM','HIGH'];
+const YESNO_OPTS = ['NO','YES'];
+
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function row(cells){ return { id: uid(), cells }; }
+
+function defaultState(){
+  return {
+    settings: {
+      kickoffDate: '2026-10-12',
+      rosterDate: '2026-09-15',
+      facilitatorDate: '2026-08-31'
+    },
+    sections: [
+      {
+        id:'motion', title:'Already in Motion', open:true,
+        columns:[
+          {key:'m',label:'Milestone',type:'text'},
+          {key:'d',label:'Deadline',type:'text'},
+          {key:'s',label:'Status',type:'status',options:STATUS_OPTS,kpi:true}
+        ],
+        rows:[
+          row({m:'Open faculty and coach conversations', d:'10 Aug', s:'DONE'}),
+          row({m:'Brief MEL specialist candidates', d:'10 Aug', s:'DONE'}),
+          row({m:'Contract the MEL specialist', d:'14 Aug', s:'DONE'}),
+          row({m:'Send the funder alignment note (Tara Climate Foundation)', d:'14 Aug', s:'DONE'}),
+          row({m:'Confirm kickoff dates (12 Oct) and the Bangkok venue decision', d:'17 Aug', s:'DONE'}),
+          row({m:'Draft and test baseline instruments (questionnaire, 360, readiness scan)', d:'26 Aug', s:'OPEN'})
+        ]
+      },
+      {
+        id:'thisweek', title:'This Week\\'s Workstreams', open:true,
+        columns:[
+          {key:'w',label:'Work Stream',type:'text'},
+          {key:'d',label:'Deadline',type:'text'},
+          {key:'o',label:'Owner',type:'text'},
+          {key:'s',label:'Status',type:'status',options:STATUS_OPTS,kpi:true}
+        ],
+        rows:[
+          row({w:'Narrow facilitator conversations to final candidates (kickoff + Session 1)', d:'31 Aug', o:'Raisha', s:'OPEN'}),
+          row({w:'Draft and test baseline instruments', d:'26 Aug', o:'Vishal / MEL Expert', s:'OPEN'}),
+          row({w:'Push participant finalisation across all 20 organisations', d:'15 Sep', o:'Raisha', s:'NOT STARTED'}),
+          row({w:'Identify Pakistan and Taiwan participants early, ahead of full roster', d:'ASAP, ideally before 1 Sep', o:'Raisha', s:'NOT STARTED'})
+        ]
+      },
+      {
+        id:'weekbyweek', title:'Week-by-Week Tracker', open:true,
+        columns:[
+          {key:'wk',label:'Week Of',type:'text'},
+          {key:'a',label:'Activity',type:'text'},
+          {key:'d',label:'Deadline',type:'text'},
+          {key:'r',label:'Review',type:'text'},
+          {key:'s',label:'Status',type:'status',options:STATUS_OPTS,kpi:true}
+        ],
+        rows:[
+          row({wk:'17 Aug', a:'Open faculty and coach conversations', d:'10 Aug', r:'14 Aug', s:'DONE'}),
+          row({wk:'17 Aug', a:'Brief MEL specialist candidates', d:'10 Aug', r:'14 Aug', s:'OPEN'}),
+          row({wk:'17 Aug', a:'Contract the MEL specialist', d:'14 Aug', r:'14 Aug', s:'OPEN'}),
+          row({wk:'17 Aug', a:'Decide venue and confirm kickoff dates (12 Oct)', d:'17 Aug', r:'21 Aug', s:'INITIATED'}),
+          row({wk:'17 Aug', a:'Send the funder alignment note', d:'14 Aug', r:'21 Aug', s:'OPEN'}),
+          row({wk:'17 Aug', a:'Draft and test baseline instruments', d:'26 Aug', r:'28 Aug', s:'OPEN'}),
+          row({wk:'17 Aug', a:'Push participant finalisation across all 20 organisations', d:'15 Sep', r:'20 Sep', s:'NOT STARTED'}),
+          row({wk:'24 Aug', a:'Build and test the baseline platform', d:'28 Aug', r:'28 Aug', s:'NOT STARTED'}),
+          row({wk:'24 Aug', a:'Contract the Bangkok venue', d:'28 Aug', r:'28 Aug', s:'INITIATED'}),
+          row({wk:'24 Aug', a:'Narrow facilitator conversations to final candidates', d:'28 Aug', r:'28 Aug', s:'NOT STARTED'}),
+          row({wk:'31 Aug', a:'Facilitator final approach decided; contracts issued (kickoff + Session 1)', d:'31 Aug', r:'4 Sep', s:'NOT STARTED'}),
+          row({wk:'31 Aug', a:'Identify Pakistan and Taiwan participants early; start visa route', d:'1 Sep, aspirational', r:'10 Sep', s:'NOT STARTED'}),
+          row({wk:'1–15 Sep', a:'Close the participant roster: commitment letters, forms, full 20', d:'15 Sep', r:'15 Sep', s:'NOT STARTED'}),
+          row({wk:'7 Sep', a:'Close the coach bench', d:'18 Sep', r:'18 Sep', s:'NOT STARTED'}),
+          row({wk:'12–14 Sep', a:'Cohort orientation call with confirmed participants', d:'14 Sep', r:'14 Sep', s:'NOT STARTED'}),
+          row({wk:'15 Sep', a:'Launch the baseline and 360, onboard participants', d:'15 Sep', r:'18 Sep', s:'NOT STARTED'}),
+          row({wk:'15 Sep', a:'Submit visa applications for the rest of the cohort', d:'19 Sep', r:'19 Sep', s:'NOT STARTED'}),
+          row({wk:'15–24 Sep', a:'Chase baseline responses daily, not twice-weekly', d:'Ongoing', r:'22 Sep', s:'NOT STARTED'}),
+          row({wk:'24 Sep', a:'Close the baseline', d:'24 Sep', r:'25 Sep', s:'NOT STARTED'}),
+          row({wk:'24–26 Sep', a:'Run the baseline analysis', d:'26 Sep', r:'30 Sep', s:'NOT STARTED'}),
+          row({wk:'26–29 Sep', a:'Book participant travel (confirm PK/TW visa status first)', d:'29 Sep', r:'30 Sep', s:'NOT STARTED'}),
+          row({wk:'26–29 Sep', a:'Draft the kickoff run-of-show', d:'29 Sep', r:'30 Sep', s:'NOT STARTED'}),
+          row({wk:'30 Sep', a:'Kickoff readiness review', d:'30 Sep', r:'30 Sep', s:'NOT STARTED'}),
+          row({wk:'2–9 Oct', a:'Produce materials, confirm final logistics', d:'9 Oct', r:'10 Oct', s:'NOT STARTED'}),
+          row({wk:'10 Oct', a:'Lock the kickoff review', d:'10 Oct', r:'10 Oct', s:'NOT STARTED'}),
+          row({wk:'10–11 Oct', a:'Arrival and buffer window (all travellers in Bangkok)', d:'11 Oct', r:'—', s:'NOT STARTED'}),
+          row({wk:'12 Oct', a:'Deliver the Bangkok kickoff', d:'13 Oct', r:'18 Oct', s:'NOT STARTED'}),
+          row({wk:'14 Oct', a:'Close out the kickoff', d:'18 Oct', r:'25 Oct', s:'NOT STARTED'}),
+          row({wk:'14 Oct', a:'Release 360 reports, propose coach matches', d:'28 Oct', r:'8 Nov', s:'NOT STARTED'}),
+          row({wk:'28 Oct', a:'Adjust curriculum from the baseline', d:'16 Nov', r:'16 Nov', s:'NOT STARTED'})
+        ]
+      },
+      {
+        id:'visa', title:'Visa & Travel — Country by Country', open:true,
+        columns:[
+          {key:'c',label:'Country',type:'text'},
+          {key:'e',label:'Entry Route',type:'text'},
+          {key:'a',label:'Recommended Action',type:'text'},
+          {key:'f',label:'Flight to BKK',type:'text'},
+          {key:'ab',label:'Apply / Verify By',type:'text'},
+          {key:'bb',label:'Book Fare By',type:'text'},
+          {key:'r',label:'Risk',type:'status',options:RISKLEVEL_OPTS,kpi:false}
+        ],
+        rows:[
+          row({c:'Indonesia', e:'ASEAN treaty exemption (30 days baseline; possibly 60)', a:'No visa expected; confirm exemption length before booking', f:'~3.5h direct, Jakarta', ab:'Verify by 15 Sep', bb:'29 Sep', r:'LOW'}),
+          row({c:'Japan', e:'Bilateral reciprocal exemption, 90 days', a:'No visa needed; book normally', f:'~6.5–7h direct, Tokyo/Osaka', ab:'No action needed', bb:'29 Sep', r:'LOW'}),
+          row({c:'Pakistan', e:'Not visa-exempt, not visa-on-arrival', a:'Apply Tourist/Non-B visa at Thai embassy ASAP; route through an external visa agent', f:'~7–9h, one stop (via KL/Doha/Colombo)', ab:'ASAP, ideally before 1 Sep', bb:'Provisional fare only, until visa confirmed', r:'HIGH'}),
+          row({c:'Taiwan', e:'Check thaievisa.go.th nationality tool', a:'Start Non-B application immediately as fallback if unresolved', f:'~3.5h direct, Taipei', ab:'ASAP, ideally before 1 Sep', bb:'Provisional fare only, until route confirmed', r:'HIGH'}),
+          row({c:'South Korea', e:'Bilateral reciprocal exemption, 90 days', a:'No visa needed; book normally', f:'~5.5h direct, Incheon', ab:'No action needed', bb:'29 Sep', r:'LOW'}),
+          row({c:'Malaysia', e:'ASEAN treaty exemption (30 days baseline; possibly 60)', a:'No visa expected; confirm exemption length before booking', f:'~2h direct, Kuala Lumpur', ab:'Verify by 15 Sep', bb:'29 Sep', r:'LOW'}),
+          row({c:'Philippines', e:'ASEAN treaty exemption (30 days baseline; possibly 60)', a:'No visa expected; confirm exemption length before booking', f:'~3.5h direct, Manila', ab:'Verify by 15 Sep', bb:'29 Sep', r:'LOW'}),
+          row({c:'Singapore', e:'ASEAN treaty exemption (30 days baseline; possibly 60)', a:'No visa expected; confirm exemption length before booking', f:'~2.25h direct, Changi', ab:'Verify by 15 Sep', bb:'29 Sep', r:'LOW'})
+        ]
+      },
+      {
+        id:'facilitator', title:'Facilitator & Coach Contracting', open:false,
+        columns:[
+          {key:'e',label:'Engagement',type:'text'},
+          {key:'w',label:'Delivery Window',type:'text'},
+          {key:'d',label:'Days',type:'text'},
+          {key:'r',label:'Review Content By',type:'text'},
+          {key:'s',label:'Status',type:'status',options:STATUS_OPTS,kpi:true}
+        ],
+        rows:[
+          row({e:'Kickoff convening (anchor facilitator)', w:'12–13 Oct 2026', d:'2.0', r:'31 Aug', s:'NOT STARTED'}),
+          row({e:'Kickoff convening (co-facilitator)', w:'12–13 Oct 2026', d:'2.0', r:'31 Aug', s:'NOT STARTED'}),
+          row({e:'Session 1: Leadership Identity and Authority', w:'Week 1 of Nov 2026', d:'2.0', r:'31 Aug', s:'NOT STARTED'}),
+          row({e:'Post-baseline co-design sprint (bench-wide)', w:'Oct–Nov 2026', d:'3.0', r:'At contracting', s:'NOT STARTED'}),
+          row({e:'Practice lab: Reading and Using Your 360', w:'Week 3 of Nov 2026', d:'1.0', r:'11 Sep', s:'NOT STARTED'}),
+          row({e:'Practice lab: Sustainable Leadership', w:'Week 2 of Dec 2026', d:'1.0', r:'25 Sep', s:'NOT STARTED'}),
+          row({e:'Session 4: Coaching as a Discipline', w:'Week 2 of Jan 2027', d:'2.0', r:'30 Oct', s:'NOT STARTED'}),
+          row({e:'Session 5: Feedback and Difficult Conversations', w:'Week 1 of Feb 2027', d:'2.0', r:'13 Nov', s:'NOT STARTED'}),
+          row({e:'Session 6: Delegation, Accountability, Succession', w:'Week 3 of Feb 2027', d:'2.0', r:'13 Nov', s:'NOT STARTED'}),
+          row({e:'Session 7: Managing Upward and Stakeholder Influence', w:'Week 2 of Mar 2027', d:'2.0', r:'11 Dec', s:'NOT STARTED'}),
+          row({e:'Session 8: Strategic Decision-Making (scenario)', w:'Week 2 of Apr 2027', d:'3.0', r:'15 Jan', s:'NOT STARTED'}),
+          row({e:'Session 9: Organisational Culture and Systems', w:'Week 1 of May 2027', d:'2.0', r:'12 Feb', s:'NOT STARTED'}),
+          row({e:'Closing residential (anchor facilitator)', w:'Jun or Jul 2027', d:'4.0', r:'Mar 2027', s:'NOT STARTED'}),
+          row({e:'Closing residential (simulation facilitator)', w:'Jun or Jul 2027', d:'4.0', r:'Mar 2027', s:'NOT STARTED'})
+        ]
+      },
+      {
+        id:'collateral', title:'Collateral & Materials Checklist', open:false,
+        columns:[
+          {key:'i',label:'Item',type:'text'},
+          {key:'g',label:'Milestone Group',type:'text'},
+          {key:'s',label:'Status',type:'status',options:STATUS_OPTS,kpi:true}
+        ],
+        rows:[
+          row({i:'Welcome letter, programme summary, commitment letter, Learning Agreement, consent language', g:'Before 28 Aug launch review', s:'NOT STARTED'}),
+          row({i:'Participant information form', g:'Before 28 Aug launch review', s:'NOT STARTED'}),
+          row({i:'Baseline questionnaire, 360 instrument, readiness scan', g:'Before 28 Aug launch review', s:'OPEN'}),
+          row({i:'Thai visa support letter template', g:'Before 28 Aug launch review', s:'NOT STARTED'}),
+          row({i:'Year calendar and joining pack', g:'Before 14 Sep orientation call', s:'NOT STARTED'}),
+          row({i:'Orientation call agenda and materials', g:'Before 14 Sep orientation call', s:'NOT STARTED'}),
+          row({i:'Kickoff run-of-show + production schedule', g:'Before 30 Sep readiness review', s:'NOT STARTED'}),
+          row({i:'Participant travel briefing', g:'Before 30 Sep readiness review', s:'NOT STARTED'}),
+          row({i:'Printed and packed materials (agendas, badges, signage)', g:'Production week 2–9 Oct', s:'NOT STARTED'}),
+          row({i:'Venue AV, room layout, dietary list, transfers', g:'Production week 2–9 Oct', s:'NOT STARTED'}),
+          row({i:'Team/facilitator debrief, expense claims, thank-you notes', g:'By 18 Oct, after kickoff', s:'NOT STARTED'}),
+          row({i:'360 reports with plain-language guide', g:'By 22 Oct', s:'NOT STARTED'}),
+          row({i:'Facilitator collateral: session plan, pre-work, slides, role-play materials, bio & tech reqs', g:'Request now, before each session', s:'NOT STARTED'})
+        ]
+      },
+      {
+        id:'risks', title:'Risks & Dependencies', open:false,
+        columns:[
+          {key:'r',label:'Risk',type:'text'},
+          {key:'n',label:'Note',type:'text'},
+          {key:'s',label:'Severity',type:'status',options:SEVERITY_OPTS,kpi:false}
+        ],
+        rows:[
+          row({r:'Compressed middle of the plan', n:'Roster push to 15 Sep removes roughly two weeks of margin from the baseline field window and the travel-booking window', s:'HIGH'}),
+          row({r:"Ops Lead counterpart's two leave windows", n:'31 Aug–10 Sep and 2–7 Oct both sit inside the critical path; the second covers the entire materials-production week', s:'MEDIUM'}),
+          row({r:'Pakistan and Taiwan visa routes', n:'Most likely items to slip; identify these two participants ahead of the general 15 Sep roster close', s:'HIGH'}),
+          row({r:'Commitment-letter signing window closes 24 Aug', n:'Any of the 20 organisations still hesitating needs a direct call before the 28 Aug review', s:'MEDIUM'}),
+          row({r:'Venue contract schedule-shift clause', n:'Needs a clause covering a schedule shift of up to a week, kept as a safety margin', s:'WATCH'}),
+          row({r:'Participants & Travel roster is a framework, not a headcount', n:'Populate the real roster as soon as the finalised list lands', s:'WATCH'}),
+          row({r:'Thailand ASEAN exemption policy in flux', n:"Re-verify directly against thaievisa.go.th in the first week of September before treating any 'no visa' line as settled", s:'MEDIUM'})
+        ]
+      },
+      {
+        id:'actions', title:'Action Items by Date', open:false,
+        columns:[
+          {key:'w',label:'Window',type:'text'},
+          {key:'a',label:'Action',type:'text'},
+          {key:'cp',label:'Critical Path',type:'status',options:YESNO_OPTS,kpi:false},
+          {key:'s',label:'Status',type:'status',options:STATUS_OPTS,kpi:true}
+        ],
+        rows:[
+          row({w:'17–24 Aug', a:'Continue narrowing facilitator conversations toward a final approach by 31 Aug', cp:'NO', s:'OPEN'}),
+          row({w:'17–24 Aug', a:'Baseline questionnaire, 360, readiness scan drafted and alumni-tested, on track for 26 Aug', cp:'NO', s:'OPEN'}),
+          row({w:'By 28 Aug', a:'Baseline platform built and tested end to end, dummy 360 report and consent flow verified', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 28 Aug', a:'Bangkok venue contract signed', cp:'NO', s:'INITIATED'}),
+          row({w:'By 28 Aug', a:'Thai visa support letter template finalised', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 31 Aug', a:'Facilitator final approach decided; contracts issued (kickoff anchor, co-facilitator, Session 1)', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 31 Aug', a:'Programme briefing scheduled with each contracted facilitator', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 15 Sep', a:'Full participant roster of 20 finalised: commitment letters signed, forms in', cp:'YES', s:'NOT STARTED'}),
+          row({w:'By 15 Sep', a:'Year calendar and joining pack finalised', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 15 Sep', a:'Coach bench closed and briefed (4–5 coaches)', cp:'NO', s:'NOT STARTED'}),
+          row({w:'12–14 Sep', a:'Run the cohort orientation call', cp:'YES', s:'NOT STARTED'}),
+          row({w:'15 Sep', a:'Launch the baseline and 360 immediately after orientation call', cp:'YES', s:'NOT STARTED'}),
+          row({w:'15 Sep', a:'Submit visa applications for remaining cohort (Pakistan/Taiwan already in progress)', cp:'NO', s:'NOT STARTED'}),
+          row({w:'15 Sep', a:'Reconfirm ASEAN-country exemption lengths before any fare purchased', cp:'NO', s:'NOT STARTED'}),
+          row({w:'15–24 Sep', a:'Chase baseline responses daily — nine-day field window', cp:'YES', s:'NOT STARTED'}),
+          row({w:'By 29 Sep', a:'Baseline closed 24 Sep, analysis delivered 26 Sep', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 29 Sep', a:'Travel booked for all; provisional fares held for Pakistan and Taiwan until visas confirmed', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 29 Sep', a:'Kickoff run-of-show agreed with facilitators', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 30 Sep', a:'Kickoff readiness review held; handover note written for production week', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 9 Oct', a:'All materials produced, printed and packed', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 9 Oct', a:'Venue AV, room layout, dietary list, transfers confirmed', cp:'NO', s:'NOT STARTED'}),
+          row({w:'10–13 Oct', a:'Arrival and buffer window: confirm every traveller landed or flag delays', cp:'NO', s:'NOT STARTED'}),
+          row({w:'10–13 Oct', a:'Deliver the Bangkok kickoff', cp:'NO', s:'NOT STARTED'}),
+          row({w:'By 22 Oct', a:'360 reports released with plain-language guide', cp:'NO', s:'NOT STARTED'})
+        ]
+      }
+    ]
+  };
+}
+
+const STORAGE_KEY = 'ldp-dashboard-state';
+let state = null;
+let saveTimer = null;
+
+// This standalone build persists to the browser's localStorage instead of
+// Claude.ai's window.storage API. Data lives in THIS browser, on THIS device,
+// for this file's origin — it will not sync across devices or browsers.
+async function loadState(){
+  try{
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if(raw){ return JSON.parse(raw); }
+  }catch(e){ /* not found, corrupted, or storage disabled -> use default */ }
+  return defaultState();
+}
+
+function scheduleSave(){
+  const indicator = document.getElementById('saveDot');
+  const label = document.getElementById('saveLabel');
+  if(label) label.textContent = 'Saving…';
+  if(indicator) indicator.style.background = 'var(--amber)';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    try{
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if(label) label.textContent = 'Saved ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + ' (on this device)';
+      if(indicator) indicator.style.background = 'var(--turq)';
+    }catch(e){
+      if(label) label.textContent = 'Save failed — your browser may be blocking local storage';
+      if(indicator) indicator.style.background = 'var(--rust)';
+    }
+  }, 400);
+}
+
+function badgeClass(value){
+  const v = (value||'').toUpperCase();
+  if(v==='DONE' || v==='LOW') return 'st-done';
+  if(v==='INITIATED' || v==='MEDIUM') return 'st-amber';
+  if(v==='NOT STARTED' || v==='HIGH' || v==='AT RISK' || v==='YES') return 'st-rust';
+  if(v==='OPEN' || v==='WATCH') return 'st-turq';
+  return 'st-neutral';
+}
+
+function escapeHtml(s){
+  return (s===undefined||s===null?'':String(s)).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+function daysBetween(dateStr){
+  const target = new Date(dateStr+'T00:00:00');
+  const now = new Date();
+  const startOfNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - startOfNow) / 86400000);
+}
+
+function fmtNode(dateStr){
+  const d = new Date(dateStr+'T00:00:00');
+  return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+}
+
+function render(){
+  const app = document.getElementById('app');
+  const daysLeft = daysBetween(state.settings.kickoffDate);
+
+  // KPI computation
+  let kpiTotal=0, kpiDone=0, kpiRisk=0, kpiNotStarted=0;
+  state.sections.forEach(sec=>{
+    sec.columns.forEach(col=>{
+      if(col.kpi){
+        sec.rows.forEach(r=>{
+          kpiTotal++;
+          const v=(r.cells[col.key]||'').toUpperCase();
+          if(v==='DONE') kpiDone++;
+          if(v==='AT RISK') kpiRisk++;
+          if(v==='NOT STARTED') kpiNotStarted++;
+        });
+      }
+    });
+  });
+  const pctDone = kpiTotal? Math.round(kpiDone/kpiTotal*100) : 0;
+
+  // rail progress: based on days from today (17 Aug context) to kickoff, anchored across 3 milestones
+  const anchors = [
+    {label:'Facilitators contracted', date: state.settings.facilitatorDate},
+    {label:'Roster of 20 finalised', date: state.settings.rosterDate},
+    {label:'Bangkok kickoff', date: state.settings.kickoffDate}
+  ];
+  const today = new Date(); const todayMid = new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  let railFillPct = 0;
+  const firstAnchor = new Date(anchors[0].date+'T00:00:00');
+  const lastAnchor = new Date(anchors[anchors.length-1].date+'T00:00:00');
+  if(todayMid <= firstAnchor) railFillPct = 5;
+  else if(todayMid >= lastAnchor) railFillPct = 100;
+  else railFillPct = Math.round(((todayMid-firstAnchor)/(lastAnchor-firstAnchor))*100);
+
+  let html = '';
+  html += '<div class="masthead">';
+  html += '  <div><div class="eyebrow">Climate Asia · LDP Cohort 2</div><h1>Operational Readiness Dashboard</h1>';
+  html += '  <div class="sub">What is due, what is at risk, and who owns it — editable, live, yours to reshape.</div></div>';
+  html += '  <div class="countdown"><div class="num">'+(daysLeft>=0?daysLeft:0)+'</div><div class="lbl">days to Bangkok kickoff</div></div>';
+  html += '</div>';
+
+  // rail
+  html += '<div class="rail-wrap">';
+  html += '  <div class="rail-line"></div><div class="rail-fill" style="width:'+railFillPct+'%"></div>';
+  html += '  <div class="rail-nodes">';
+  anchors.forEach(function(a){
+    const isPast = todayMid > new Date(a.date+'T00:00:00');
+    html += '<div class="rail-node'+(isPast?'':'')+'"><div class="dot"></div><div class="rn-date">'+fmtNode(a.date)+'</div><div class="rn-label">'+escapeHtml(a.label)+'</div></div>';
+  });
+  html += '  </div></div>';
+
+  // KPIs
+  html += '<div class="kpis">';
+  html += '  <div class="kpi"><div class="kv">'+kpiTotal+'</div><div class="kl">Tracked items</div></div>';
+  html += '  <div class="kpi"><div class="kv">'+pctDone+'%</div><div class="kl">Done</div></div>';
+  html += '  <div class="kpi"><div class="kv">'+kpiNotStarted+'</div><div class="kl">Not started</div></div>';
+  html += '  <div class="kpi risk"><div class="kv">'+kpiRisk+'</div><div class="kl">Flagged at risk</div></div>';
+  html += '</div>';
+
+  // sections
+  state.sections.forEach(function(sec, sIdx){
+    html += renderSection(sec, sIdx);
+  });
+
+  html += '<button class="add-section-btn" onclick="Dash.addSection()">+ Add a new section</button>';
+
+  html += '<div class="footer-bar">';
+  html += '  <div class="save-indicator"><span class="save-dot" id="saveDot"></span><span id="saveLabel">Saved</span></div>';
+  html += '  <div style="display:flex;gap:8px;flex-wrap:wrap;">';
+  html += '    <button onclick="Dash.exportData()">Export backup (.json)</button>';
+  html += '    <button onclick="document.getElementById(\'importFile\').click()">Import backup</button>';
+  html += '    <button onclick="Dash.resetAll()">Reset to original playbook</button>';
+  html += '  </div>';
+  html += '  <input type="file" id="importFile" accept="application/json" style="display:none" onchange="Dash.importData(this)">';
+  html += '</div>';
+
+  app.innerHTML = html;
+}
+
+function renderSection(sec, sIdx){
+  let h = '<div class="section">';
+  h += '<div class="section-head'+(sec.open?' open':'')+'" onclick="Dash.toggleSection(\''+sec.id+'\')">';
+  h += '<span class="chev">▸</span>';
+  h += '<input class="section-title" value="'+escapeHtml(sec.title)+'" onclick="event.stopPropagation()" onchange="Dash.renameSection(\''+sec.id+'\', this.value)">';
+  h += '<span class="section-count">'+sec.rows.length+'</span>';
+  h += '<button class="section-del" onclick="event.stopPropagation(); Dash.deleteSection(\''+sec.id+'\', this)">Delete section</button>';
+  h += '</div>';
+  h += '<div class="section-body'+(sec.open?'':' collapsed')+'">';
+  h += '<div class="table-scroll"><table><thead><tr>';
+  sec.columns.forEach(function(col){ h += '<th>'+escapeHtml(col.label)+'</th>'; });
+  h += '<th></th></tr></thead><tbody>';
+  sec.rows.forEach(function(r){
+    h += '<tr>';
+    sec.columns.forEach(function(col){
+      h += '<td>' + renderCell(sec.id, r.id, col) + '</td>';
+    });
+    h += '<td><button class="row-del" title="Delete row" onclick="Dash.deleteRow(\''+sec.id+'\',\''+r.id+'\')">×</button></td>';
+    h += '</tr>';
+  });
+  h += '</tbody></table></div>';
+  h += '<button class="add-row-btn" onclick="Dash.addRow(\''+sec.id+'\')">+ Add row</button>';
+  h += '</div></div>';
+  return h;
+}
+
+function renderCell(secId, rowId, col){
+  const sec = state.sections.find(s=>s.id===secId);
+  const r = sec.rows.find(rr=>rr.id===rowId);
+  const val = r.cells[col.key] || '';
+  if(col.type === 'status'){
+    let opts = '';
+    (col.options||STATUS_OPTS).forEach(function(o){
+      opts += '<option value="'+o+'"'+(o===val?' selected':'')+'>'+o+'</option>';
+    });
+    return '<select class="cell-status '+badgeClass(val)+'" onchange="Dash.updateCell(\''+secId+'\',\''+rowId+'\',\''+col.key+'\', this.value, this)">'+opts+'</select>';
+  }
+  return '<textarea class="cell-text" rows="1" oninput="this.style.height=\'auto\';this.style.height=this.scrollHeight+\'px\'" onchange="Dash.updateCell(\''+secId+'\',\''+rowId+'\',\''+col.key+'\', this.value)">'+escapeHtml(val)+'</textarea>';
+}
+
+const Dash = {
+  toggleSection: function(id){
+    const sec = state.sections.find(s=>s.id===id);
+    sec.open = !sec.open;
+    render();
+  },
+  renameSection: function(id, value){
+    const sec = state.sections.find(s=>s.id===id);
+    sec.title = value;
+    scheduleSave();
+  },
+  updateCell: function(secId, rowId, key, value, el){
+    const sec = state.sections.find(s=>s.id===secId);
+    const r = sec.rows.find(rr=>rr.id===rowId);
+    r.cells[key] = value;
+    if(el){ el.className = 'cell-status ' + badgeClass(value); }
+    scheduleSave();
+  },
+  addRow: function(secId){
+    const sec = state.sections.find(s=>s.id===secId);
+    const cells = {};
+    sec.columns.forEach(function(c){ cells[c.key] = c.type==='status' ? (c.options||STATUS_OPTS)[0] : ''; });
+    sec.rows.push(row(cells));
+    scheduleSave();
+    render();
+  },
+  deleteRow: function(secId, rowId){
+    const sec = state.sections.find(s=>s.id===secId);
+    sec.rows = sec.rows.filter(function(r){ return r.id !== rowId; });
+    scheduleSave();
+    render();
+  },
+  deleteSection: function(id, btn){
+    if(!btn.classList.contains('confirming')){
+      btn.classList.add('confirming');
+      btn.textContent = 'Click again to confirm';
+      setTimeout(function(){
+        if(btn && btn.classList.contains('confirming')){
+          btn.classList.remove('confirming');
+          btn.textContent = 'Delete section';
+        }
+      }, 2500);
+      return;
+    }
+    state.sections = state.sections.filter(function(s){ return s.id !== id; });
+    scheduleSave();
+    render();
+  },
+  addSection: function(){
+    const newSec = {
+      id: uid(),
+      title: 'New section',
+      open: true,
+      columns:[
+        {key:'a',label:'Task',type:'text'},
+        {key:'d',label:'Date',type:'text'},
+        {key:'s',label:'Status',type:'status',options:STATUS_OPTS,kpi:false}
+      ],
+      rows:[ row({a:'', d:'', s:STATUS_OPTS[0]}) ]
+    };
+    state.sections.push(newSec);
+    scheduleSave();
+    render();
+  },
+  resetAll: function(){
+    state = defaultState();
+    scheduleSave();
+    render();
+  },
+  exportData: function(){
+    const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ldp-dashboard-backup-' + new Date().toISOString().slice(0,10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  },
+  importData: function(input){
+    const file = input.files && input.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(){
+      try{
+        const parsed = JSON.parse(reader.result);
+        if(!parsed || !Array.isArray(parsed.sections)) throw new Error('Not a valid backup file');
+        state = parsed;
+        scheduleSave();
+        render();
+      }catch(e){
+        alert('That file could not be read as a dashboard backup. Make sure you are importing a .json file exported from this dashboard.');
+      }
+      input.value = '';
+    };
+    reader.readAsText(file);
+  }
+};
+window.Dash = Dash;
+
+(async function init(){
+  state = await loadState();
+  render();
+})();
+
+})();
+</script>
+</body>
+</html>
